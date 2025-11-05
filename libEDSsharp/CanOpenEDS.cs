@@ -22,6 +22,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
 namespace libEDSsharp
@@ -73,6 +74,10 @@ namespace libEDSsharp
                 if (f.FieldType.Name == "Boolean")
                 {
                     writer.WriteLine(string.Format("{2}{0}={1}", f.Name, ((bool)f.GetValue(this)) == true ? 1 : 0, comment == true ? ";" : ""));
+                }
+                else  if (f.FieldType.Name == "UInt32")
+                {
+                    writer.WriteLine(string.Format("{2}{0}={1}", f.Name, string.Format("0x{0:x8}", f.GetValue(this)), comment == true ? ";" : ""));
                 }
                 else
                 {
@@ -1020,6 +1025,17 @@ namespace libEDSsharp
                 }
             }
         }
+        public static UInt32 U32Parse(string str)
+        {
+            if (str.Trim().ToLower().StartsWith("0x"))
+            {
+                return System.Convert.ToUInt32(str, 16);
+            }
+            else
+            {
+                return System.Convert.ToUInt32(str);
+            }
+        }
 
         /// <summary>
         /// This function scans the PDO list and compares it to NrOfRXPDO and NrOfTXPDO
@@ -1059,7 +1075,15 @@ namespace libEDSsharp
             }
             UpdatePDOcount();
         }
-
+        private void GetEDSFileInfo()
+        {
+            string[] nums = fi.fileVersionString.Split('.');
+            if (nums.Length == 2)
+            {
+                byte.TryParse(nums[0], out fi.FileVersion);
+                byte.TryParse(nums[1], out fi.FileRevision);
+            }
+        }
         public void Savefile(string filename, InfoSection.Filetype ft)
         {
             if (ft == InfoSection.Filetype.File_EDS)
@@ -1086,6 +1110,8 @@ namespace libEDSsharp
             fi.EDSVersion = "4.0";
             fi.EDSVersionMajor = 4;
             fi.EDSVersionMinor = 0;
+
+            GetEDSFileInfo();
 
             StreamWriter writer = System.IO.File.CreateText(filename);
             writer.NewLine = "\n";
